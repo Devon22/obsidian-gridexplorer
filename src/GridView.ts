@@ -206,6 +206,7 @@ export class GridView extends ItemView {
     eventCleanupFunctions: (() => void)[] = []; // 存儲事件清理函數
     targetFocusPath: string | null = null; // 指定下次渲染要對焦的檔案路徑
     previewManager: GridPreviewManager;
+    private dragScrollLockTimer: number | null = null;
 
     constructor(leaf: WorkspaceLeaf, plugin: GridExplorerPlugin) {
         super(leaf);
@@ -333,27 +334,48 @@ export class GridView extends ItemView {
             );
         }
 
-        // 監聽外部檔案拖曳進來並複製到目前資料夾
+        // 外部檔案拖曳期間鎖住捲動，避免瀏覽器在游標靠近邊緣時自動捲動
+        const getScroller = () => this.containerEl.querySelector('.ge-view-content') as HTMLElement | null;
+        const unlockScroll = () => {
+            if (this.dragScrollLockTimer !== null) {
+                window.clearTimeout(this.dragScrollLockTimer);
+                this.dragScrollLockTimer = null;
+            }
+            getScroller()?.removeClass('ge-drag-no-scroll');
+        };
+        const lockScroll = () => {
+            getScroller()?.addClass('ge-drag-no-scroll');
+            if (this.dragScrollLockTimer !== null) window.clearTimeout(this.dragScrollLockTimer);
+            // 若拖曳事件停止觸發（例如拖出視窗或被取消），自動解除鎖定
+            this.dragScrollLockTimer = window.setTimeout(unlockScroll, 800);
+        };
+        const isExternalFileDrag = (event: DragEvent) => {
+            const types = event.dataTransfer?.types || [];
+            return types.includes('Files') && !types.includes('text/html') && !types.includes('text/plain');
+        };
+
         this.registerDomEvent(this.containerEl, 'dragover', (event: DragEvent) => {
+            if (!isExternalFileDrag(event)) return;
+
+            lockScroll();
             if (this.sourceMode === 'folder') {
-                const types = event.dataTransfer?.types || [];
-                // 確保為外部系統檔案拖曳，排除內部元素拖曳 (內部拖曳通常含有 text/html 或 text/plain)
-                const isExternalFile = types.includes('Files') && !types.includes('text/html') && !types.includes('text/plain');
-                if (isExternalFile) {
-                    event.preventDefault();
-                    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-                    this.containerEl.addClass('ge-dragover');
-                }
+                event.preventDefault();
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+                this.containerEl.addClass('ge-dragover');
             }
         });
 
-        this.registerDomEvent(this.containerEl, 'dragleave', () => {
+        this.registerDomEvent(this.containerEl, 'dragleave', (event: DragEvent) => {
+            // 忽略游標在 view 子元素間移動時產生的 dragleave
+            if (event.relatedTarget && this.containerEl.contains(event.relatedTarget as Node)) return;
             this.containerEl.removeClass('ge-dragover');
+            unlockScroll();
         });
 
         this.registerDomEvent(this.containerEl, 'drop', async (event: DragEvent) => {
-            if (this.sourceMode !== 'folder') return;
+            unlockScroll();
             this.containerEl.removeClass('ge-dragover');
+            if (this.sourceMode !== 'folder') return;
 
             if (!event.dataTransfer) return;
 
@@ -728,6 +750,12 @@ export class GridView extends ItemView {
 
     // 清理事件監聽器
     onunload() {
+        if (this.dragScrollLockTimer !== null) {
+            window.clearTimeout(this.dragScrollLockTimer);
+            this.dragScrollLockTimer = null;
+        }
+        this.containerEl.querySelector('.ge-view-content')?.removeClass('ge-drag-no-scroll');
+
         // 清理所有事件監聽器
         this.eventCleanupFunctions.forEach(cleanup => {
             try {

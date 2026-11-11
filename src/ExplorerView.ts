@@ -35,6 +35,7 @@ export class ExplorerView extends ItemView {
 
     // 延遲渲染的計時器，避免頻繁重繪造成效能問題
     private renderTimer: number | null = null;
+    private dragScrollLockTimer: number | null = null;
 
     // 記錄展開的資料夾路徑，維持更新後的展開狀態
     // 使用 Set 來快速查詢和去重
@@ -201,6 +202,17 @@ export class ExplorerView extends ItemView {
         this.loadStashFromSettingsIfNeeded();
         this.render();
         this.registerEventListeners();
+        this.registerDomEvent(this.containerEl, 'dragover', (event: DragEvent) => {
+            if (!this.isExternalFileDrag(event)) return;
+            this.lockDragScroll();
+        });
+        this.registerDomEvent(this.containerEl, 'dragleave', (event: DragEvent) => {
+            if (event.relatedTarget && this.containerEl.contains(event.relatedTarget as Node)) return;
+            this.unlockDragScroll();
+        });
+        this.registerDomEvent(this.containerEl, 'drop', () => {
+            this.unlockDragScroll();
+        });
     }
 
     // 註冊事件監聽器
@@ -274,6 +286,7 @@ export class ExplorerView extends ItemView {
 
     // 視圖關閉時清理資源
     async onClose(): Promise<void> {
+        this.unlockDragScroll();
         this.cleanupEventListeners();
         this.cleanupTimer();
         this.cleanupSearchElements();
@@ -291,6 +304,25 @@ export class ExplorerView extends ItemView {
             }
         }
         this.eventRefs = [];
+    }
+
+    private isExternalFileDrag(event: DragEvent): boolean {
+        const types = event.dataTransfer?.types || [];
+        return types.includes('Files') && !types.includes('text/html') && !types.includes('text/plain');
+    }
+
+    private lockDragScroll() {
+        this.contentEl.addClass('ge-drag-no-scroll');
+        if (this.dragScrollLockTimer !== null) window.clearTimeout(this.dragScrollLockTimer);
+        this.dragScrollLockTimer = window.setTimeout(() => this.unlockDragScroll(), 800);
+    }
+
+    private unlockDragScroll() {
+        if (this.dragScrollLockTimer !== null) {
+            window.clearTimeout(this.dragScrollLockTimer);
+            this.dragScrollLockTimer = null;
+        }
+        this.contentEl.removeClass('ge-drag-no-scroll');
     }
 
     // 清理計時器

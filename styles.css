@@ -6,6 +6,13 @@
     container-name: grid-view;
 }
 
+/* 拖曳外部檔案時暫停網格捲動，避免瀏覽器自動捲動 */
+.ge-view-content.ge-drag-no-scroll,
+.ge-explorer-view-container .view-content.ge-drag-no-scroll {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+}
+
 /* --------------------------------------------------------------------------- */
 
 /* 網格容器 Grid Container */
