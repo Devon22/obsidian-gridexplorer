@@ -2240,28 +2240,28 @@ export class GridView extends ItemView {
                     });
             });
 
-            // 刪除選項
-            menu.addItem((item) => {
-                (item as MenuItemWithWarning).setWarning(true);
-                item
-                    .setTitle(t('delete_note'))
-                    .setIcon("trash")
-                    .onClick(() => {
-                        void (async () => {
-                            if (selectedFiles.length > 1) {
-                            // 刪除多個檔案
-                                for (const f of selectedFiles) {
-                                    await this.app.fileManager.trashFile(f);
-                                }
-                            } else {
-                            // 刪除單個檔案
-                                await this.app.fileManager.trashFile(file);
-                            }
-                        // 清除選中狀態
-                            this.clearSelection();
-                        })();
-                    });
-            });
+            // // 刪除選項
+            // menu.addItem((item) => {
+            //     (item as MenuItemWithWarning).setWarning(true);
+            //     item
+            //         .setTitle(t('delete_note'))
+            //         .setIcon("trash")
+            //         .onClick(() => {
+            //             void (async () => {
+            //                 if (selectedFiles.length > 1) {
+            //                 // 刪除多個檔案
+            //                     for (const f of selectedFiles) {
+            //                         await this.app.fileManager.trashFile(f);
+            //                     }
+            //                 } else {
+            //                 // 刪除單個檔案
+            //                     await this.app.fileManager.trashFile(file);
+            //                 }
+            //             // 清除選中狀態
+            //                 this.clearSelection();
+            //             })();
+            //         });
+            // });
             menu.showAtMouseEvent(event);
         });
     }
