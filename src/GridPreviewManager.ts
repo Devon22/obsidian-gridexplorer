@@ -383,7 +383,7 @@ export class GridPreviewManager {
         moreOptionsButton.addEventListener('click', (e) => {
             const menu = new Menu();
             this.view.app.workspace.trigger('file-menu', menu, file, 'file-explorer');
-            
+
             menu.addSeparator();
 
 
@@ -437,17 +437,6 @@ export class GridPreviewManager {
                         } catch (err) {
                             console.error("Failed to copy file:", err);
                         }
-                    });
-            });
-
-            menu.addItem((item) => {
-                (item as unknown as MenuItemWithWarning).setWarning(true);
-                item
-                    .setTitle(t('delete_note'))
-                    .setIcon('trash')
-                    .onClick(async () => {
-                        await this.view.app.fileManager.trashFile(file);
-                        this.hideNoteInGrid();
                     });
             });
 
@@ -843,7 +832,7 @@ export class GridPreviewManager {
             const zipMdFilename = Object.keys(zip.files).find(name => {
                 const lower = name.toLowerCase();
                 const basename = file.basename.toLowerCase();
-                return !zip.files[name].dir && 
+                return !zip.files[name].dir &&
                     (lower === `${basename}.md` || lower.endsWith(`/${basename}.md`));
             });
 
@@ -1472,6 +1461,3 @@ export class GridPreviewManager {
         }
     }
 }
-
-
-
