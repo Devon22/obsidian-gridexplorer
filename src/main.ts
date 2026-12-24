@@ -1,4 +1,4 @@
-import { EventRef, Menu, MenuItem, Plugin, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
+import { EventRef, Menu, MenuItem, Platform, Plugin, TFile, TFolder, WorkspaceLeaf } from 'obsidian';
 import { GridView } from './GridView';
 import { ExplorerView, EXPLORER_VIEW_TYPE } from './ExplorerView';
 import { ZipView, VIEW_TYPE_ZIP } from './ZipView';
@@ -397,7 +397,7 @@ export default class GridExplorerPlugin extends Plugin {
         );
 
         // 攔截所有tag點擊事件
-        this.registerDomEvent(activeDocument, 'click', async (evt: MouseEvent) => {
+        const onTagClick = async (evt: MouseEvent) => {
             // 判斷是否符合攔截條件
             const tagMode = this.settings.interceptAllTagClicks;
             if (tagMode === 'disabled') return;
@@ -461,8 +461,40 @@ export default class GridExplorerPlugin extends Plugin {
             const view = await this.activateView();
             if (view instanceof GridView) {
                 await view.setSource('', '', true, `#${tagName}`);
+
+                // 手機版：GridView 開在主區域時，收起側邊欄才看得到
+                const { workspace } = this.app;
+                if (Platform.isPhone && view.leaf.getRoot() === workspace.rootSplit) {
+                    workspace.leftSplit.collapse();
+                    workspace.rightSplit.collapse();
+                }
             }
-        }, true); // 用 capture，可在其他 listener 前先吃到
+        };
+
+        // Obsidian 1.16 手機原生介面的側邊欄是獨立的 web view（不同的 document），
+        // 每個 document 都要各自綁定
+        const boundDocs = new WeakSet<Document>();
+        const watchedEls = new WeakSet<HTMLElement>();
+        const bindDoc = (doc: Document) => {
+            if (boundDocs.has(doc)) return;
+            boundDocs.add(doc);
+            this.registerDomEvent(doc, 'click', onTagClick, true); // 用 capture，可在其他 listener 前先吃到
+        };
+        const bindAllDocs = () => {
+            this.app.workspace.iterateAllLeaves((leaf) => {
+                const el = leaf.view.containerEl;
+                bindDoc(el.doc);
+                if (!watchedEls.has(el)) {
+                    watchedEls.add(el);
+                    // 元素之後才被搬到側邊欄的 document 時補綁
+                    this.register(el.onWindowMigrated(() => bindDoc(el.doc)));
+                }
+            });
+        };
+        bindDoc(activeDocument);
+        this.app.workspace.onLayoutReady(bindAllDocs);
+        this.registerEvent(this.app.workspace.on('layout-change', bindAllDocs));
+        this.registerEvent(this.app.workspace.on('active-leaf-change', bindAllDocs));
 
         
         // 攔截Breadcrumb導航點擊事件
